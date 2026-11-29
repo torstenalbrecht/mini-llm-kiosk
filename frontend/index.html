@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="index, follow">
+<meta name="description" content="Ein winziges Sprachmodell zum Zuschauen: Schreib einen Satzanfang und sieh live, wie das Modell Zeichen für Zeichen entscheidet.">
+<title>mini·llm – ein Sprachmodell zum Zuschauen</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/kiosk.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand" id="brand">mini<span>·</span>llm</div>
+  <div class="tagline">ein winziges Sprachmodell zum Zuschauen</div>
+  <div class="model-badge" id="badge">…</div>
+</header>
+
+<main class="kiosk-grid">
+  <!-- ===================== Schreiben ===================== -->
+  <section class="panel write">
+    <h2><span class="num">1</span> Schreib einen Anfang</h2>
+    <div class="chips" id="chips"></div>
+    <form id="form" autocomplete="off">
+      <textarea id="prompt" rows="3" maxlength="400" placeholder="z. B. ROMEO: oder einen eigenen Satzanfang …" aria-label="Textanfang"></textarea>
+      <div class="ctl-row">
+        <label class="f grow">Kreativität <output id="o-temp">0.8</output>
+          <input type="range" id="temp" min="0.2" max="1.5" step="0.05" value="0.8">
+          <span class="scale-words"><span>vorsichtig</span><span>wild</span></span>
+        </label>
+        <div class="seg" id="speed-seg" role="radiogroup" aria-label="Tempo">
+          <label><input type="radio" name="speed" value="normal" checked> Normal</label>
+          <label><input type="radio" name="speed" value="slow"> Zeitlupe</label>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn primary big" id="go" type="submit">Los!</button>
+        <button class="btn" id="stop" type="button" disabled>Stopp</button>
+        <span class="status" id="status" role="status"></span>
+      </div>
+    </form>
+
+    <h2><span class="num">2</span> Das Modell schreibt weiter</h2>
+    <div class="out" id="out" aria-live="polite"><span class="muted">Hier erscheint gleich der Text – Zeichen für Zeichen.</span></div>
+    <div class="legend small muted">
+      <span class="lg conf-4">sicher</span><span class="lg conf-2">unsicher</span><span class="lg conf-0">Überraschung</span>
+      <span>· Tippe auf ein Zeichen, um zu sehen, wie es gewählt wurde.</span>
+    </div>
+  </section>
+
+  <!-- ===================== Gehirn ===================== -->
+  <section class="panel brain">
+    <h2><span class="num">3</span> So entscheidet das Modell</h2>
+    <div class="now">
+      <div class="now-char" id="now-char">?</div>
+      <div class="now-text">
+        <div id="now-line">Noch nichts geschrieben.</div>
+        <div class="meter"><div id="meter-fill"></div></div>
+        <div class="small muted" id="now-sub">Je voller der Balken, desto unsicherer ist das Modell.</div>
+      </div>
+    </div>
+
+    <h3>Die besten Kandidaten fürs nächste Zeichen</h3>
+    <div class="bars" id="bars"></div>
+
+    <h3>Worauf es gerade schaut</h3>
+    <div class="row tabs-row">
+      <div class="tabs-mini" id="layer-tabs"></div>
+    </div>
+    <div class="attn-ctx" id="attn-ctx"></div>
+
+    <h3>Alle Aufmerksamkeits-Köpfe</h3>
+    <p class="hint">Jede Zeile ist ein Kopf, rechts das neueste Zeichen. Jeder Kopf hat sich beim Training auf etwas anderes spezialisiert.</p>
+    <div class="heads" id="heads"></div>
+
+    <h3>Schicht für Schicht</h3>
+    <p class="hint">Was würde das Modell tippen, wenn es nach dieser Schicht aufhören müsste?</p>
+    <div class="layers" id="layers"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><span id="about"></span> Eingaben werden nicht gespeichert, es gibt keine Cookies und keine externen Inhalte.</p>
+  <p class="links" id="links"></p>
+</footer>
+
+<div class="attract" id="attract" hidden>
+  <div class="attract-box">
+    <div class="attract-title">Probier's aus!</div>
+    <div>Tippe auf einen Vorschlag oder schreib selbst einen Satzanfang.</div>
+  </div>
+</div>
+
+<script src="/static/kiosk.js"></script>
+</body>
+</html>

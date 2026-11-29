@@ -1,0 +1,9 @@
+.git
+.gitignore
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+kiosk-device
+README.md
+compose.yaml

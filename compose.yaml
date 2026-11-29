@@ -1,0 +1,50 @@
+services:
+  mini-llm-kiosk:
+    build: .
+    container_name: mini-llm-kiosk
+    restart: unless-stopped
+    # Nur lokal lauschen: öffentlich wird es über den Tunnel (unten) oder einen Reverse Proxy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      KIOSK_TITLE: "mini·llm"
+      KIOSK_ABOUT: "Dieses Modell rechnet hier auf dem Server – ohne Cloud-KI. Es hat nur Shakespeare gelesen und kennt keine Fakten."
+      TRUST_PROXY: "1"                     # echte Besucher-IP aus CF-Connecting-IP / X-Forwarded-For
+      ALLOWED_ORIGINS: "https://llm.example.org"   # deine öffentliche Adresse (WebSocket-Schutz)
+      FRAME_ANCESTORS: "'none'"            # z. B. "https://torstenalbrecht.com" zum Einbetten per iframe
+      IMPRINT_URL: "https://example.org/impressum"
+      PRIVACY_URL: "https://example.org/datenschutz"
+      MAX_PARALLEL: "2"                    # gleichzeitige Generierungen (≈ CPU-Kerne)
+      MAX_QUEUE: "20"
+      RATE_PER_MIN: "12"                   # Generierungen je Besucher-IP und Minute
+      MAX_CONN_PER_IP: "6"
+      MAX_NEW_BYTES: "400"
+      MAX_SECONDS: "30"
+      # BLOCKLIST: "wort1,wort2"           # einfache Sperrliste für Eingaben
+      # STATS_TOKEN: "langes-zufaelliges-geheimnis"   # aktiviert GET /api/stats mit Header X-Stats-Token
+    # Härtung
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: "2.0"
+
+  # Optional: öffentlich über Cloudflare Tunnel (kein offener Port nötig)
+  #   docker compose --profile tunnel up -d
+  # Im Cloudflare-Dashboard: Public Hostname llm.example.org → http://mini-llm-kiosk:8000
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}   # in .env setzen (siehe .env.example)
+    depends_on: [mini-llm-kiosk]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
