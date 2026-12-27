@@ -1,5 +1,3 @@
-**English** · [Deutsch](README.de.md)
-
 # mini·llm kiosk
 
 Public, locked-down version of the mini·llm: visitors type the start of a
