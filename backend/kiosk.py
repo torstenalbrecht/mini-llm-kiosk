@@ -1,11 +1,11 @@
 """
-mini·llm kiosk – öffentliche, abgeschlossene Demo-Version.
+mini·llm kiosk – public, self-contained demo version.
 
-Besucher können Text eingeben, das Modell schreibt weiter und man sieht live,
-wie es "denkt". Es gibt bewusst KEIN Training, KEINE Uploads, KEINEN Modell-
-wechsel und KEINE API-Dokumentation. Eingaben werden nicht gespeichert.
+Visitors can enter text, the model continues it and you see live
+how it "thinks". On purpose there is NO training, NO uploads, NO switching
+of models and NO API documentation. Input is not stored.
 
-Konfiguration ausschließlich über Umgebungsvariablen (siehe README).
+Configuration only via environment variables (see README).
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from engine import generate_stream
 from model import load_model
 
 # --------------------------------------------------------------------------- #
-# Konfiguration
+# Configuration
 # --------------------------------------------------------------------------- #
 def env_int(name, default):
     return int(os.getenv(name, default))
@@ -43,19 +43,19 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL_PATH = os.getenv("MODEL_PATH", str(ROOT / "models" / "base.pt"))
 FRONT = ROOT / "frontend"
 
-MAX_PARALLEL = env_int("MAX_PARALLEL", max(1, (os.cpu_count() or 2)))   # gleichzeitige Generierungen
-MAX_QUEUE = env_int("MAX_QUEUE", 20)                 # Wartende, danach "ausgelastet"
+MAX_PARALLEL = env_int("MAX_PARALLEL", max(1, (os.cpu_count() or 2)))   # simultaneous generations
+MAX_QUEUE = env_int("MAX_QUEUE", 20)                 # people waiting, after that "busy"
 MAX_PROMPT_CHARS = env_int("MAX_PROMPT_CHARS", 400)
 MAX_NEW_BYTES = env_int("MAX_NEW_BYTES", 400)
-MAX_SECONDS = env_float("MAX_SECONDS", 30)           # harte Obergrenze pro Generierung
+MAX_SECONDS = env_float("MAX_SECONDS", 30)           # hard upper limit per generation
 MIN_TOKEN_DELAY = env_float("MIN_TOKEN_DELAY_MS", 15) / 1000
 SLOW_TOKEN_DELAY = env_float("SLOW_TOKEN_DELAY_MS", 160) / 1000
-RATE_PER_MIN = env_int("RATE_PER_MIN", 12)           # Generierungen pro IP und Minute
+RATE_PER_MIN = env_int("RATE_PER_MIN", 12)           # generations per IP and minute
 MAX_CONN_TOTAL = env_int("MAX_CONN_TOTAL", 300)
 MAX_CONN_PER_IP = env_int("MAX_CONN_PER_IP", 6)
-TRUST_PROXY = os.getenv("TRUST_PROXY", "0") == "1"   # 1 hinter Cloudflare/Reverse Proxy
+TRUST_PROXY = os.getenv("TRUST_PROXY", "0") == "1"   # 1 behind Cloudflare/a reverse proxy
 ALLOWED_ORIGINS = {o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()}
-FRAME_ANCESTORS = os.getenv("FRAME_ANCESTORS", "'none'")   # z. B. "https://torstenalbrecht.com"
+FRAME_ANCESTORS = os.getenv("FRAME_ANCESTORS", "'none'")   # e.g. "https://torstenalbrecht.com"
 IMPRINT_URL = os.getenv("IMPRINT_URL", "")
 PRIVACY_URL = os.getenv("PRIVACY_URL", "")
 TITLE = os.getenv("KIOSK_TITLE", "mini·llm")
@@ -67,7 +67,7 @@ if os.getenv("BLOCKLIST_FILE") and Path(os.environ["BLOCKLIST_FILE"]).exists():
     BLOCKLIST += [w.strip().casefold() for w in Path(os.environ["BLOCKLIST_FILE"]).read_text().splitlines()
                   if w.strip() and not w.startswith("#")]
 
-torch.set_num_threads(env_int("TORCH_THREADS", 1))   # 1 Thread je Generierung, Parallelität über MAX_PARALLEL
+torch.set_num_threads(env_int("TORCH_THREADS", 1))   # 1 thread per generation, parallelism via MAX_PARALLEL
 log = logging.getLogger("kiosk")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -77,14 +77,14 @@ MODEL_INFO = {"title": TITLE, "params": MODEL.num_params(), "bytes": os.path.get
               "limits": {"prompt_chars": MAX_PROMPT_CHARS, "max_new": MAX_NEW_BYTES},
               "imprint_url": IMPRINT_URL, "privacy_url": PRIVACY_URL, "about": ABOUT}
 
-# Nur anonyme Zähler, keine Inhalte
+# Only anonymous counters, no content
 STATS = {"generations": 0, "bytes": 0, "rejected_rate": 0, "rejected_busy": 0, "started": time.time()}
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 # --------------------------------------------------------------------------- #
-# Sicherheits-Header für alle Antworten
+# Security headers for all responses
 # --------------------------------------------------------------------------- #
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'; "
@@ -118,10 +118,10 @@ def client_ip(headers, fallback: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Begrenzungen
+# Limits
 # --------------------------------------------------------------------------- #
 class RateLimiter:
-    """Gleitendes Fenster: höchstens N Generierungen je IP und Minute."""
+    """Sliding window: at most N generations per IP and minute."""
 
     def __init__(self, per_min: int):
         self.per_min = per_min
@@ -137,7 +137,7 @@ class RateLimiter:
             if len(q) >= self.per_min:
                 return False, int(60 - (now - q[0])) + 1
             q.append(now)
-            if len(self.hits) > 10000:  # Speicher begrenzen
+            if len(self.hits) > 10000:  # limit memory
                 for k in [k for k, v in self.hits.items() if not v][:5000]:
                     del self.hits[k]
             return True, 0
@@ -151,7 +151,7 @@ conn_total = 0
 
 
 def clean_prompt(text: str) -> str:
-    """Steuerzeichen entfernen (außer Zeilenumbruch/Tab), Länge begrenzen."""
+    """Remove control characters (except line breaks/tabs), limit the length."""
     text = unicodedata.normalize("NFC", str(text))
     text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c)[0] != "C")
     return text[:MAX_PROMPT_CHARS]
@@ -163,7 +163,7 @@ def blocked(text: str) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# Routen
+# Routes
 # --------------------------------------------------------------------------- #
 @app.api_route("/", methods=["GET", "HEAD"])
 def index():
@@ -195,8 +195,8 @@ def health():
 
 @app.get("/api/stats")
 def stats(request: Request):
-    # Nur mit geheimem Token (STATS_TOKEN) abrufbar – sonst existiert die Route "nicht".
-    # Bewusst kein "nur localhost": hinter Tunnel/Proxy käme jeder Besucher von localhost.
+    # Only accessible with a secret token (STATS_TOKEN) – otherwise the route "does not exist".
+    # Deliberately no "localhost only": behind a tunnel/proxy every visitor would come from localhost.
     if not STATS_TOKEN or not hmac.compare_digest(request.headers.get("x-stats-token", ""), STATS_TOKEN):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     return {**STATS, "uptime_s": int(time.time() - STATS["started"]), "connections": conn_total}
@@ -208,7 +208,7 @@ async def not_found(request, exc):
 
 
 # --------------------------------------------------------------------------- #
-# WebSocket: eine Verbindung = ein Besucher
+# WebSocket: one connection = one visitor
 # --------------------------------------------------------------------------- #
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):

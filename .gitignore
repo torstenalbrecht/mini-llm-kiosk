@@ -1,8 +1,8 @@
-# Modelle nicht versionieren – das Grundmodell lädt der Docker-Build
-# aus nullpointer-studio/mini-llm (scripts/fetch_model.py)
+# Don't version models – the Docker build loads the base model
+# from nullpointer-studio/mini-llm (scripts/fetch_model.py)
 models/*.pt
 
-# Geheimnisse (z. B. TUNNEL_TOKEN, STATS_TOKEN)
+# Secrets (e.g. TUNNEL_TOKEN, STATS_TOKEN)
 .env
 .env.*
 !.env.example
@@ -13,7 +13,7 @@ __pycache__/
 .venv/
 venv/
 
-# Editor & Betriebssystem
+# Editor & operating system
 .vscode/
 .idea/
 *.swp

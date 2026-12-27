@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Startet Chromium im Kiosk-Modus (Raspberry Pi OS / Debian / Ubuntu).
+# Starts Chromium in kiosk mode (Raspberry Pi OS / Debian / Ubuntu).
 #   KIOSK_URL=https://llm.example.org ./start-kiosk.sh
-# Parameter in der URL:
-#   kiosk=1   Kiosk-Modus (Pflicht)
-#   idle=90   Sekunden ohne Bedienung bis zum Zurücksetzen
-#   demo=22   Sekunden zwischen zwei Demo-Durchläufen im Leerlauf
+# Parameters in the URL:
+#   kiosk=1   kiosk mode (required)
+#   idle=90   seconds without input until it resets
+#   demo=22   seconds between two demo runs when idle
 set -euo pipefail
 
 URL="${KIOSK_URL:-http://localhost:8000}/?kiosk=1&idle=${KIOSK_IDLE:-90}&demo=${KIOSK_DEMO:-22}"
 BROWSER="$(command -v chromium || command -v chromium-browser || command -v google-chrome)"
 
-# Bildschirmschoner und Energiesparen aus (X11)
+# Switch off the screensaver and power saving (X11)
 if command -v xset >/dev/null && [ -n "${DISPLAY:-}" ]; then
   xset s off; xset -dpms; xset s noblank
 fi
-# Mauszeiger ausblenden, wenn er still steht (Paket: unclutter)
+# Hide the mouse pointer when it doesn't move (package: unclutter)
 command -v unclutter >/dev/null && (unclutter -idle 2 &)
 
-# Absturz-Hinweis "Chromium wurde nicht korrekt beendet" unterdrücken
+# Suppress the crash notice "Chromium didn't shut down correctly"
 PREFS="$HOME/.config/chromium/Default/Preferences"
 [ -f "$PREFS" ] && sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' "$PREFS"
 

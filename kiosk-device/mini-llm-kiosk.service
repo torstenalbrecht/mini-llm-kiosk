@@ -1,17 +1,17 @@
-# Systemd-User-Service: startet den Kiosk-Browser nach der grafischen Anmeldung
-# und startet ihn neu, falls er abstürzt oder geschlossen wird.
+# Systemd user service: starts the kiosk browser after the graphical login
+# and restarts it if it crashes or is closed.
 #
 #   mkdir -p ~/.config/systemd/user
 #   cp mini-llm-kiosk.service ~/.config/systemd/user/
 #   cp start-kiosk.sh ~/ && chmod +x ~/start-kiosk.sh
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now mini-llm-kiosk
-#   sudo loginctl enable-linger $USER      # auch ohne aktive Sitzung laufen lassen
+#   sudo loginctl enable-linger $USER      # keep it running without an active session too
 #
-# Automatische Anmeldung ohne Passwort: sudo raspi-config → System → Boot/Auto Login → Desktop Autologin
+# Automatic login without a password: sudo raspi-config → System → Boot/Auto Login → Desktop Autologin
 
 [Unit]
-Description=mini·llm Kiosk-Browser
+Description=mini·llm kiosk browser
 After=graphical-session.target network-online.target
 Wants=network-online.target
 

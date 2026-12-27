@@ -6,13 +6,13 @@ WORKDIR /app
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
  && pip install "fastapi>=0.110" "uvicorn[standard]>=0.29"
 
-# Unprivilegierter Benutzer, Code gehört root und ist für die App nur lesbar
+# Unprivileged user, the code belongs to root and is read-only for the app
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin kiosk
 COPY backend ./backend
 COPY frontend ./frontend
 COPY models ./models
 COPY scripts ./scripts
-# Eigenes models/base.pt wird übernommen, sonst Grundmodell aus nullpointer-studio/mini-llm laden (SHA-256 geprüft)
+# Your own models/base.pt is used if present, otherwise load the base model from nullpointer-studio/mini-llm (SHA-256 checked)
 RUN python scripts/fetch_model.py models/base.pt && chmod -R a-w /app
 
 USER 10001

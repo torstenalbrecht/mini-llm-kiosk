@@ -1,4 +1,4 @@
-"""Textgenerierung mit Trace-Daten für den Inspector."""
+"""Text generation with trace data for the inspector."""
 from __future__ import annotations
 
 import threading
@@ -10,7 +10,7 @@ from model import TinyGPT, encode, decode, token_label
 
 
 class ModelHolder:
-    """Hält das aktive Modell; austauschbar zur Laufzeit (thread-safe)."""
+    """Holds the active model; can be swapped at runtime (thread-safe)."""
 
     def __init__(self):
         self.model: TinyGPT | None = None
@@ -47,13 +47,13 @@ def generate_stream(model: TinyGPT, prompt: str, max_new: int = 200,
                     temperature: float = 0.8, top_k: int = 40, top_p: float = 0.95,
                     trace: bool = True):
     """
-    Generator: liefert pro neuem Byte ein Dict mit dem Token und (optional)
-    allen Daten, die der Inspector visualisiert.
+    Generator: yields a dict per new byte with the token and (optionally)
+    all the data that the inspector visualises.
     """
     model.eval()
     bs = model.cfg.block_size
     ids = encode(prompt) or [10]
-    pending: list[int] = []  # unvollständige UTF-8-Sequenzen sammeln
+    pending: list[int] = []  # collect incomplete UTF-8 sequences
 
     for step in range(max_new):
         ctx = ids[-bs:]
@@ -80,7 +80,7 @@ def generate_stream(model: TinyGPT, prompt: str, max_new: int = 200,
             ev["trace"] = {
                 "context": [token_label(i) for i in ctx[-64:]],
                 "ctx_offset": max(0, T - 64),
-                # Attention des letzten Tokens, letzte 64 Positionen: [layer][head][pos]
+                # attention of the last token, last 64 positions: [layer][head][pos]
                 "attn": [[h[-1, -64:].tolist() for h in layer] for layer in tr["attn"]],
                 "top": [{"label": token_label(int(i)), "p": float(p),
                          "chosen": int(i) == nxt} for p, i in zip(top.values, top.indices)],
@@ -96,13 +96,13 @@ def generate_stream(model: TinyGPT, prompt: str, max_new: int = 200,
 
 @torch.no_grad()
 def analyze(model: TinyGPT, text: str, max_len: int = 96, layer: int = 0) -> dict:
-    """Komplette Attention-Matrizen + Vorhersage-Güte für einen festen Text."""
+    """Complete attention matrices + prediction quality for a fixed text."""
     model.eval()
     ids = encode(text)[-max_len:] or [10]
     x = torch.tensor([ids], dtype=torch.long)
     logits, _, tr = model(x, trace=True)
     probs = F.softmax(logits[0], dim=-1)
-    # Wie sicher war das Modell beim jeweils *tatsächlich* folgenden Byte?
+    # How sure was the model about the byte that *actually* followed?
     surprise = []
     for t in range(len(ids) - 1):
         p = float(probs[t, ids[t + 1]])

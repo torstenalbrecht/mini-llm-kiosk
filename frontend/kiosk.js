@@ -1,11 +1,11 @@
-// mini·llm kiosk – Oberfläche
-// Kein innerHTML mit Nutzertext, keine Inline-Styles (CSP), alles per DOM.
+// mini·llm kiosk – interface
+// No innerHTML with user text, no inline styles (CSP), everything via the DOM.
 "use strict";
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const KIOSK = params.get("kiosk") === "1";
-const IDLE_RESET_S = +(params.get("idle") || 90);       // nach so vielen Sekunden ohne Bedienung zurücksetzen
-const ATTRACT_EVERY_S = +(params.get("demo") || 22);    // Demo-Schleife im Leerlauf
+const IDLE_RESET_S = +(params.get("idle") || 90);       // reset after this many seconds without input
+const ATTRACT_EVERY_S = +(params.get("demo") || 22);    // demo loop when idle
 
 const SUGGESTIONS = ["ROMEO:", "To be, or not to be", "KING HENRY:\nMy lords, ", "JULIET:\nO ", "First Citizen:\n", "What is love? "];
 
@@ -21,11 +21,11 @@ const pct = (p) => (p * 100 >= 10 ? (p * 100).toFixed(0) : (p * 100).toFixed(1))
 function confClass(p) { return "conf-" + (p > 0.6 ? 4 : p > 0.3 ? 3 : p > 0.1 ? 2 : p > 0.02 ? 1 : 0); }
 const attnColor = (t) => `rgba(76, 201, 240, ${0.06 + 0.94 * Math.max(0, Math.min(1, t))})`;
 
-// ------------------------------------------------------------------ Zustand
+// ------------------------------------------------------------------ State
 let info = null, ws = null, busy = false, traces = [], viewIdx = -1, follow = true, selLayer = -1;
-let pending = null;   // Eingabe, die startet, sobald die laufende (z. B. Demo) gestoppt ist
+let pending = null;   // input that starts as soon as the running one (e.g. the demo) has stopped
 
-// ------------------------------------------------------------------ Verbindung
+// ------------------------------------------------------------------ Connection
 function connect() {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws.onmessage = (e) => onMsg(JSON.parse(e.data));
@@ -47,7 +47,7 @@ function onMsg(m) {
   } else if (m.type === "error") { setBusy(false); pending = null; status(m.message, true); }
 }
 
-// ------------------------------------------------------------------ Kopf & Fuß
+// ------------------------------------------------------------------ Header & footer
 function renderInfo() {
   const c = info.config;
   $("#badge").textContent = `${fmtInt(info.params)} Parameter · ${(info.bytes / 1e6).toFixed(1)} MB · ${c.n_layer} Schichten × ${c.n_head} Köpfe`;
@@ -71,7 +71,7 @@ function buildLayerTabs(n) {
   }
 }
 
-// ------------------------------------------------------------------ Eingabe
+// ------------------------------------------------------------------ Input
 function status(t, err) { const s = $("#status"); s.textContent = t || ""; s.classList.toggle("err", !!err); }
 function setBusy(b) { busy = b; $("#go").disabled = b; $("#stop").disabled = !b; }
 
@@ -104,7 +104,7 @@ function addToken(m) {
   if (follow) show(idx);
 }
 
-// ------------------------------------------------------------------ Gehirn
+// ------------------------------------------------------------------ Brain
 function show(i) {
   const m = traces[i]; if (!m) return;
   viewIdx = i;
@@ -112,13 +112,13 @@ function show(i) {
   const span = $("#out").children[i + 1]; if (span) span.classList.add("sel");
   const tr = m.trace;
 
-  // aktuelles Zeichen
+  // current character
   $("#now-char").textContent = m.label;
   $("#now-line").textContent = `Gewählt mit ${pct(tr.chosen_p)} Wahrscheinlichkeit` + (tr.top[0].chosen ? " – der Favorit." : ` – Favorit wäre „${tr.top[0].label}“ gewesen.`);
   const ent = tr.entropy / Math.log(256);
   $("#meter-fill").style.width = Math.min(100, ent * 100 * 1.6) + "%";
 
-  // Kandidaten
+  // candidates
   const bars = $("#bars"); clear(bars);
   const mx = tr.top[0].p;
   for (const t of tr.top.slice(0, 10)) {
@@ -131,7 +131,7 @@ function show(i) {
     bars.appendChild(row);
   }
 
-  // Aufmerksamkeit über den Kontext
+  // attention over the context
   const layers = selLayer < 0 ? tr.attn : [tr.attn[selLayer]];
   const n = tr.context.length, w = new Array(n).fill(0); let cnt = 0;
   layers.forEach((L) => L.forEach((h) => { h.forEach((v, j) => (w[j] += v)); cnt++; }));
@@ -143,7 +143,7 @@ function show(i) {
   });
   ctx.appendChild(el("span", "next", "→" + m.label));
 
-  // Köpfe
+  // heads
   const heads = $("#heads");
   const need = tr.attn.length * tr.attn[0].length;
   if (heads.children.length !== need) {
@@ -159,7 +159,7 @@ function show(i) {
     h.forEach((v, j) => { g.fillStyle = attnColor(v / hm); g.fillRect(j, 0, 1, 1); });
   }));
 
-  // Logit-Lens
+  // Logit lens
   const box = $("#layers"); clear(box);
   tr.lens.forEach((top, i) => {
     const r = el("div", "layer-row");
@@ -172,7 +172,7 @@ function show(i) {
   });
 }
 
-// ------------------------------------------------------------------ Bedienelemente
+// ------------------------------------------------------------------ Controls
 function buildChips() {
   const box = $("#chips");
   for (const s of SUGGESTIONS) {
@@ -186,7 +186,7 @@ $("#prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.sh
 $("#stop").addEventListener("click", () => send({ type: "stop" }));
 $("#temp").addEventListener("input", (e) => ($("#o-temp").textContent = e.target.value));
 
-// ------------------------------------------------------------------ Kiosk-Modus
+// ------------------------------------------------------------------ Kiosk mode
 let idleTimer, attractTimer, typing = null, attractIdx = 0;
 function scheduleAttract() {
   clearTimeout(attractTimer);
@@ -197,7 +197,7 @@ function runAttract() {
   if (!document.body.classList.contains("idle") || busy) return scheduleAttract();
   const s = SUGGESTIONS[attractIdx++ % SUGGESTIONS.length];
   const ta = $("#prompt"); ta.value = ""; let i = 0;
-  // Schreibmaschinen-Effekt, dann in Zeitlupe generieren
+  // typewriter effect, then generate in slow motion
   typing = setInterval(() => {
     ta.value = s.slice(0, ++i);
     if (i >= s.length) { clearInterval(typing); typing = null; generate(s); }
@@ -237,11 +237,11 @@ if (KIOSK) {
   for (const ev of ["pointerdown", "keydown", "touchstart", "wheel"]) addEventListener(ev, activity, { passive: true });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("dragstart", (e) => e.preventDefault());
-  // Vollbild beim ersten Tippen (Browser erlauben das nur nach einer Bedienung)
+  // full screen at the first tap (browsers only allow it after an interaction)
   addEventListener("pointerdown", () => {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
   }, { once: true });
-  // Links im Kiosk nicht öffnen (keine Ausbrüche aus der Seite)
+  // don't open links in kiosk mode (no breaking out of the page)
   addEventListener("click", (e) => { if (e.target.closest("a")) e.preventDefault(); });
   setTimeout(goIdle, 1500);
 }

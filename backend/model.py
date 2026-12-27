@@ -1,12 +1,12 @@
 """
-TinyGPT – ein kleines, byte-basiertes Transformer-Sprachmodell.
+TinyGPT – a small, byte-based transformer language model.
 
-* Vokabular: 256 Bytes (UTF-8). Dadurch funktioniert jedes Textkorpus
-  (auch Deutsch mit Umlauten) ohne neuen Tokenizer, und ein Modell kann
-  auf beliebigen Texten weitertrainiert werden.
-* Die Forward-Methode kann optional einen "Trace" zurückgeben:
-  Attention-Gewichte pro Layer/Head, Residual-Normen und eine
-  "Logit-Lens" (welches Token jede Schicht schon vorhersagen würde).
+* Vocabulary: 256 bytes (UTF-8). This way any text corpus works
+  (including German with umlauts) without a new tokenizer, and a model can
+  be trained further on any texts.
+* The forward method can optionally return a "trace":
+  attention weights per layer/head, residual norms and a
+  "logit lens" (which token each layer would already predict).
 """
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VOCAB_SIZE = 256
-MAX_MODEL_BYTES = 5_000_000  # 5 MB Standard-Obergrenze (per Option abschaltbar)
+MAX_MODEL_BYTES = 5_000_000  # 5 MB default upper limit (can be switched off by an option)
 
 
 @dataclass
 class GPTConfig:
     vocab_size: int = VOCAB_SIZE
-    block_size: int = 256   # Kontextlänge in Bytes
+    block_size: int = 256   # context length in bytes
     n_layer: int = 4
     n_head: int = 4
     n_embd: int = 128
@@ -43,7 +43,7 @@ def decode(ids: list[int]) -> str:
 
 
 def token_label(i: int) -> str:
-    """Lesbare Darstellung eines einzelnen Bytes für die Visualisierung."""
+    """Readable representation of a single byte for the visualisation."""
     if i == 10:
         return "⏎"
     if i == 32:
@@ -76,7 +76,7 @@ class CausalSelfAttention(nn.Module):
         v = v.view(B, T, self.n_head, hs).transpose(1, 2)
 
         if not want_attn:
-            # schneller Pfad (Training / normales Generieren)
+            # fast path (training / normal generation)
             y = F.scaled_dot_product_attention(
                 q, k, v, is_causal=True, dropout_p=self.attn_drop.p if self.training else 0.0
             )
@@ -122,7 +122,7 @@ class TinyGPT(nn.Module):
         self.blocks = nn.ModuleList([Block(cfg) for _ in range(cfg.n_layer)])
         self.ln_f = nn.LayerNorm(cfg.n_embd)
         self.head = nn.Linear(cfg.n_embd, cfg.vocab_size, bias=False)
-        self.head.weight = self.tok_emb.weight  # Weight-Tying spart Parameter
+        self.head.weight = self.tok_emb.weight  # weight tying saves parameters
         self.apply(self._init)
 
     @staticmethod
@@ -151,7 +151,7 @@ class TinyGPT(nn.Module):
         for blk in self.blocks:
             x, att, m = blk(x, want_attn=trace)
             if trace:
-                # Attention des letzten Tokens auf alle vorherigen, pro Head
+                # attention of the last token to all previous ones, per head
                 tr["attn"].append(att[0, :, :, :].detach())
                 tr["resid_norm"].append(x[0, -1].norm().item())
                 tr["mlp_norm"].append(m[0, -1].norm().item())
@@ -164,31 +164,31 @@ class TinyGPT(nn.Module):
         return logits, loss, tr
 
     def _lens(self, x, k: int = 3):
-        """Logit-Lens: was würde das Modell schon nach dieser Schicht vorhersagen?"""
+        """Logit lens: what would the model already predict after this layer?"""
         p = F.softmax(self.head(self.ln_f(x[0, -1])), dim=-1)
         top = torch.topk(p, k)
         return [(int(i), float(v)) for v, i in zip(top.values, top.indices)]
 
 
 # --------------------------------------------------------------------------- #
-# Speichern / Laden
+# Saving / loading
 # --------------------------------------------------------------------------- #
 def estimate_bytes(cfg: GPTConfig) -> int:
-    """Größe des Checkpoints in Bytes (float32), ohne das Modell zu bauen."""
+    """Size of the checkpoint in bytes (float32) without building the model."""
     with torch.device("meta"):
         m = TinyGPT(cfg)
-    return m.num_params() * 4 + 4096  # + etwas Overhead für Metadaten
+    return m.num_params() * 4 + 4096  # + some overhead for metadata
 
 
 def grow_model(old: TinyGPT, add_layers: int = 0, block_size: int | None = None) -> TinyGPT:
     """
-    Vergrößert ein trainiertes Modell, ohne das Gelernte zu verlieren:
-    * neue Layer werden oben angehängt und so initialisiert, dass sie zunächst
-      nichts verändern (Ausgabe-Projektionen = 0 → Block ist eine Identität);
-    * ein längerer Kontext übernimmt die gelernten Positions-Embeddings und
-      ergänzt neue Positionen.
-    Das vergrößerte Modell liefert anfangs exakt dieselben Vorhersagen und lernt
-    dann mit der zusätzlichen Kapazität weiter.
+    Enlarges a trained model without losing what it has learned:
+    * new layers are added on top and initialised so that they change
+      nothing at first (output projections = 0 → the block is an identity);
+    * a longer context takes over the learned position embeddings and
+      adds new positions.
+    At first the enlarged model gives exactly the same predictions and then
+    keeps learning with the additional capacity.
     """
     oc = old.cfg
     nc = GPTConfig(**{**oc.to_dict(),
@@ -212,7 +212,7 @@ def grow_model(old: TinyGPT, add_layers: int = 0, block_size: int | None = None)
 
 
 def save_model(model: TinyGPT, path: str, meta: dict | None = None):
-    sd = {k: v for k, v in model.state_dict().items() if k != "head.weight"}  # getied
+    sd = {k: v for k, v in model.state_dict().items() if k != "head.weight"}  # tied
     torch.save({"config": model.cfg.to_dict(), "state_dict": sd, "meta": meta or {}}, path)
 
 

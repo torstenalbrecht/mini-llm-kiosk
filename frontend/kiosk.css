@@ -1,4 +1,4 @@
-/* mini·llm kiosk – ergänzt style.css */
+/* mini·llm kiosk – adds to style.css */
 main.kiosk-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; max-width: 1500px; }
 .tagline { color: var(--muted); font-size: 14px; }
 h2 { display: flex; align-items: center; gap: 10px; }
@@ -55,7 +55,7 @@ textarea { resize: vertical; min-height: 64px; font-family: var(--mono); }
 .foot { max-width: 1500px; margin: 0 auto; padding: 0 24px 24px; color: var(--muted); font-size: 13px; }
 .foot .links a { margin-right: 16px; }
 
-/* ---------------- Kiosk-Modus (?kiosk=1) ---------------- */
+/* ---------------- Kiosk mode (?kiosk=1) ---------------- */
 body.kiosk { font-size: 17px; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 body.kiosk textarea { -webkit-user-select: text; user-select: text; font-size: 18px; }
 body.kiosk main.kiosk-grid { max-width: none; height: calc(100vh - 128px); }

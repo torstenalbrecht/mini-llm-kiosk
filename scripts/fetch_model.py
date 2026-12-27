@@ -1,7 +1,7 @@
 """
-Lädt das Grundmodell, falls kein eigenes models/base.pt vorhanden ist.
-Quelle: öffentliches Repo nullpointer-studio/mini-llm, festgenagelt auf einen Commit,
-geprüft per SHA-256. Ein eigenes Modell einfach als models/base.pt ablegen.
+Loads the base model if there is no models/base.pt of your own.
+Source: public repo nullpointer-studio/mini-llm, pinned to one commit,
+checked by SHA-256. To use your own model, simply store it as models/base.pt.
 """
 import hashlib
 import os
@@ -14,14 +14,14 @@ URL = os.getenv("BASE_MODEL_URL", "https://gitlab.com/nullpointer-studio/mini-ll
 SHA256 = os.getenv("BASE_MODEL_SHA256", "a01fc922c499f71926e03d15ea4725651b6e8e4cdc631b7ad76ba3533f489d5d")
 
 if os.path.exists(DEST):
-    print(f"{DEST} vorhanden – kein Download nötig")
+    print(f"{DEST} exists – no download needed")
     sys.exit(0)
-print(f"lade Grundmodell von {URL} …")
+print(f"loading the base model from {URL} …")
 data = urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "mini-llm-kiosk"}), timeout=60).read()
 digest = hashlib.sha256(data).hexdigest()
 if SHA256 and digest != SHA256:
-    sys.exit(f"Prüfsumme falsch: {digest} (erwartet {SHA256})")
+    sys.exit(f"Wrong checksum: {digest} (expected {SHA256})")
 os.makedirs(os.path.dirname(DEST) or ".", exist_ok=True)
 with open(DEST, "wb") as f:
     f.write(data)
-print(f"{DEST} gespeichert ({len(data)/1e6:.2f} MB, SHA-256 ok)")
+print(f"{DEST} saved ({len(data)/1e6:.2f} MB, SHA-256 ok)")
