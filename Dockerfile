@@ -3,7 +3,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
+RUN pip install "torch>=2.6" --index-url https://download.pytorch.org/whl/cpu \
  && pip install "fastapi>=0.110" "uvicorn[standard]>=0.29"
 
 # Unprivileged user, the code belongs to root and is read-only for the app
@@ -12,7 +12,7 @@ COPY backend ./backend
 COPY frontend ./frontend
 COPY models ./models
 COPY scripts ./scripts
-# Your own models/base.pt is used if present, otherwise load the base model from nullpointer-studio/mini-llm (SHA-256 checked)
+# Your own models/base.pt is used if present, otherwise load the base model from torstenalbrecht/ai-lab/mini-llm (SHA-256 checked)
 RUN python scripts/fetch_model.py models/base.pt && chmod -R a-w /app
 
 USER 10001

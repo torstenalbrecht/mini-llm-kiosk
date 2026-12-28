@@ -213,10 +213,13 @@ def grow_model(old: TinyGPT, add_layers: int = 0, block_size: int | None = None)
 
 def save_model(model: TinyGPT, path: str, meta: dict | None = None):
     sd = {k: v for k, v in model.state_dict().items() if k != "head.weight"}  # tied
+    # nosemgrep: pickles-in-pytorch -- only tensors and plain values
     torch.save({"config": model.cfg.to_dict(), "state_dict": sd, "meta": meta or {}}, path)
 
 
 def load_model(path: str, device="cpu") -> tuple[TinyGPT, dict]:
+    # weights_only: PyTorch loads tensors and plain values and runs no code from the file
+    # nosemgrep: pickles-in-pytorch
     ck = torch.load(path, map_location=device, weights_only=True)
     cfg = GPTConfig(**ck["config"])
     model = TinyGPT(cfg)

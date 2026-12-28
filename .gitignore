@@ -1,5 +1,5 @@
 # Don't version models – the Docker build loads the base model
-# from nullpointer-studio/mini-llm (scripts/fetch_model.py)
+# from torstenalbrecht/ai-lab/mini-llm (scripts/fetch_model.py)
 models/*.pt
 
 # Secrets (e.g. TUNNEL_TOKEN, STATS_TOKEN)
